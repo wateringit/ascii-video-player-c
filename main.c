@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
   unsigned char img[WIDTH * HEIGHT * 3];
   size_t out_cap = (size_t)WIDTH * HEIGHT * 20 + HEIGHT * 8 + 32;
   char *out = malloc(out_cap);
-  const char *ramp = ".`-_':;,^\\\"~|<>(){}[]1!il?+*xjrvctzunowmYXJLCOQ0Z@#&%$";
+  const char *ramp = " .:-=+*#%@";
   size_t n = strlen(ramp);
   // Hides cursor and handles early cursor reappearance when Ctrl+C Happens
   signal(SIGINT, handle_sigint);
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
           prev_g = g;
           prev_b = b;
         }
-        out[pos++] = '@';
+        out[pos++] = sym;
       }
       pos += sprintf(out + pos, "\x1b[0m\n");
       prev_r = -1;
