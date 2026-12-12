@@ -2,13 +2,15 @@
 #include <signal.h>
 #include <string.h>
 #include <stdlib.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 
-
+pid_t pid = 0;   
 void handle_sigint(int sig) {
   (void)sig;
+  if (pid > 0) kill(pid, SIGTERM);
   ssize_t res =  write(STDOUT_FILENO, "\x1b[?25h\x1b[0m\n", 11);
   (void)res;
   _exit(0);
@@ -34,30 +36,26 @@ int main(int argc, char** argv) {
         "ffmpeg -loglevel quiet -i \"%s\" -vf scale=%d:%d -f rawvideo -pix_fmt rgb24 -", argv[1], WIDTH, HEIGHT);
   char getframerate[512];
   snprintf(getframerate, sizeof(getframerate), "ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 \"%s\"", argv[1]);
-  FILE* pipe = popen(cmd, "r");
-  FILE* fps_pipe = popen(getframerate, "r");
-  if (!fps_pipe) {
-    perror("popen failed");
-    return 1;
+  int num = 30, den = 1;
+  FILE *fps_pipe = popen(getframerate, "r");
+  if (fps_pipe) {
+    char line[64] = {0};
+    if (fgets(line, sizeof line, fps_pipe)) {
+      int n2, d2;                             
+      if (sscanf(line, "%d/%d", &n2, &d2) == 2 && d2 != 0 && n2 > 0) {
+        num = n2;
+        den = d2;
+      }
+    }
+    pclose(fps_pipe);
   }
-  char line[64];
-  if (!fgets(line, sizeof(line), fps_pipe)) { 
-    perror("fgets failed"); 
-    return 1; 
-  }
-  pclose(fps_pipe);
-  int num ,den;
-  if (sscanf(line, "%d/%d", &num, &den) != 2 || den == 0 || num <= 0) { 
-    fprintf(stderr, "couldn't read fps, assuming 30\n");
-    num = 30;
-    den = 1;
-  }
-  long long microseconds_per_frame = 1000000LL * den / num;  
+  long long microseconds_per_frame = 1000000LL * den / num;
+  FILE *pipe = popen(cmd, "r");
   if (!pipe) {
     perror("popen failed");
     return 1;
   }
-  size_t frame_size = WIDTH * HEIGHT * 3;
+  size_t frame_size = (size_t) WIDTH * HEIGHT * 3;
   unsigned char *img = malloc(frame_size);
   if (!img) {
     perror("malloc failed");
@@ -77,15 +75,19 @@ int main(int argc, char** argv) {
   fflush(stdout);
 
   // audio rendering
-  pid_t pid = fork();
+  pid = fork();
   if (pid < 0) {
     perror("fork");
-    return 1;
   } else if (pid == 0) {
-    execlp("ffplay", "ffplay", "-nodisp", "-autoexit"
-      ,"-loglevel", "quiet", argv[1], (char *)NULL);
-    perror("execlp failed");
-    _exit(0);
+     close(fileno(pipe));
+     int devnull = open("/dev/null", O_RDONLY);
+    if (devnull != -1) {
+      dup2(devnull, STDIN_FILENO);
+      close(devnull);
+    }
+    execlp("ffplay", "ffplay", "-nodisp", "-autoexit",
+         "-loglevel", "quiet", argv[1], (char *)NULL);
+    _exit(1);
   } 
   while (fread(img, 1, frame_size, pipe) == frame_size) {
     size_t pos = 0;
@@ -117,7 +119,7 @@ int main(int argc, char** argv) {
     }
     fwrite(out, 1, pos, stdout);
     fflush(stdout);
-    usleep(microseconds_per_frame);
+    usleep((useconds_t)microseconds_per_frame);
   }
   
   printf("\x1b[?25h\x1b[0m");
