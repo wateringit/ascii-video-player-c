@@ -2,6 +2,7 @@
 A terminal video player that renders video as colored ASCII art. FFmpeg decodes each video and scales its frames to your terminal size, then the C code reads the raw RGB pixels from a pipe and maps each one to a character and a truecolor escape code.
 ## Dependencies
 This project requires ffmpeg.
+### Installation
 Arch:
 ```sh
 sudo pacman -S ffmpeg
