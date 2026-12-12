@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 
 
 void handle_sigint(int sig) {
@@ -74,6 +75,18 @@ int main(int argc, char** argv) {
   signal(SIGINT, handle_sigint);
   printf("\x1b[?25l\x1b[2J");
   fflush(stdout);
+
+  // audio rendering
+  pid_t pid = fork();
+  if (pid < 0) {
+    perror("fork");
+    return 1;
+  } else if (pid == 0) {
+    execlp("ffplay", "ffplay", "-nodisp", "-autoexit"
+      ,"-loglevel", "quiet", argv[1], (char *)NULL);
+    perror("execlp failed");
+    _exit(0);
+  } 
   while (fread(img, 1, frame_size, pipe) == frame_size) {
     size_t pos = 0;
     pos += sprintf(out + pos, "\x1b[?25l\x1b[H");
@@ -111,6 +124,10 @@ int main(int argc, char** argv) {
   fflush(stdout);
   free(img);
   free(out);
+  if (pid > 0) {
+    kill(pid, SIGTERM);
+    waitpid(pid, NULL, 0);
+  }
   pclose(pipe);
   return 0;
 }
