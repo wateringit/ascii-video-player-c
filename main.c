@@ -2,6 +2,7 @@
 #include <signal.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -88,7 +89,13 @@ int main(int argc, char** argv) {
     execlp("ffplay", "ffplay", "-nodisp", "-autoexit",
          "-loglevel", "quiet", argv[1], (char *)NULL);
     _exit(1);
-  } 
+  }
+
+  // Audio Sync
+  struct timespec start;
+  clock_gettime(CLOCK_MONOTONIC, &start);
+  long long frame_ns = microseconds_per_frame * 1000;
+  long long i = 0;
   while (fread(img, 1, frame_size, pipe) == frame_size) {
     size_t pos = 0;
     pos += sprintf(out + pos, "\x1b[?25l\x1b[H");
@@ -119,7 +126,12 @@ int main(int argc, char** argv) {
     }
     fwrite(out, 1, pos, stdout);
     fflush(stdout);
-    usleep((useconds_t)microseconds_per_frame);
+    long long total = start.tv_nsec + (i + 1) * frame_ns;   // all in ns
+    struct timespec target;
+    target.tv_sec  = start.tv_sec + total / 1000000000LL;
+    target.tv_nsec = total % 1000000000LL;
+    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &target, NULL);
+    ++i;
   }
   
   printf("\x1b[?25h\x1b[0m");
