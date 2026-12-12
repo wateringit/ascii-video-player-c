@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     WIDTH = HEIGHT * 2 * 16 / 9;
   }
   if (argc < 2) {
-    fprintf(stderr,"usage: %s video.mp4", argv[0]);
+    fprintf(stderr,"usage: %s video.mp4\n", argv[0]);
     return 1;
   }
   char cmd[512];
