@@ -36,16 +36,23 @@ int main(int argc, char** argv) {
     perror("popen");
     return 1;
   }
-  unsigned char img[WIDTH * HEIGHT * 3];
+  size_t frame_size = WIDTH * HEIGHT * 3;
+  unsigned char *img = malloc(frame_size);
+  if (!img) {
+    perror("malloc failed");
+  }
   size_t out_cap = (size_t)WIDTH * HEIGHT * 20 + HEIGHT * 8 + 32;
   char *out = malloc(out_cap);
+  if (!out) {
+    perror("malloc failed");
+  }
   const char *ramp = " .:-=+*#%@";
   size_t n = strlen(ramp);
   // Hides cursor and handles early cursor reappearance when Ctrl+C Happens
   signal(SIGINT, handle_sigint);
   printf("\x1b[?25l\x1b[2J");
   fflush(stdout);
-  while (fread(img, 1, sizeof(img), pipe) == sizeof(img)) {
+  while (fread(img, 1, frame_size, pipe) == frame_size) {
     size_t pos = 0;
     pos += sprintf(out + pos, "\x1b[?25l\x1b[H");
 
@@ -75,11 +82,12 @@ int main(int argc, char** argv) {
     }
     fwrite(out, 1, pos, stdout);
     fflush(stdout);
-    usleep(16667);
+    usleep(33000);
   }
   
   printf("\x1b[?25h\x1b[0m");
   fflush(stdout);
+  free(img);
   free(out);
   pclose(pipe);
   return 0;
