@@ -1,7 +1,17 @@
 #include <stdio.h>
+#include <signal.h>
 #include <string.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+
+
+void handle_sigint(int sig) {
+  (void)sig;
+  ssize_t res =  write(STDOUT_FILENO, "\x1b[?25h\x1b[0m\n", 11);
+  (void)res;
+  _exit(0);
+}
 
 int main(int argc, char** argv) {
   struct winsize ws;
@@ -10,6 +20,10 @@ int main(int argc, char** argv) {
   }
   int WIDTH = ws.ws_col;
   int HEIGHT = WIDTH * 9 / 16 / 2;
+  if (HEIGHT >= ws.ws_row) {
+    HEIGHT = ws.ws_row - 1;
+    WIDTH = HEIGHT * 2 * 16 / 9;
+  }
   if (argc < 2) {
     fprintf(stderr,"usage: %s video.mp4", argv[0]);
     return 1;
@@ -23,12 +37,20 @@ int main(int argc, char** argv) {
     return 1;
   }
   unsigned char img[WIDTH * HEIGHT * 3];
-  const char *ramp = " .`-_':;,^\\\"~|<>(){}[]1!il?+*xjrvctzunowmYXJLCOQ0Z@#&%$";
+  size_t out_cap = (size_t)WIDTH * HEIGHT * 20 + HEIGHT * 8 + 32;
+  char *out = malloc(out_cap);
+  const char *ramp = ".`-_':;,^\\\"~|<>(){}[]1!il?+*xjrvctzunowmYXJLCOQ0Z@#&%$";
   size_t n = strlen(ramp);
-  // Clear screen
-  printf("\x1b[J");
+  // Hides cursor and handles early cursor reappearance when Ctrl+C Happens
+  signal(SIGINT, handle_sigint);
+  printf("\x1b[?25l\x1b[2J");
+  fflush(stdout);
   while (fread(img, 1, sizeof(img), pipe) == sizeof(img)) {
-    printf("\x1b[H");
+    size_t pos = 0;
+    pos += sprintf(out + pos, "\x1b[?25l\x1b[H");
+
+    int prev_r = -1, prev_g = -1, prev_b = -1;
+
     for (int y = 0; y < HEIGHT; ++y) {
       for (int x = 0; x < WIDTH; ++x) {
         // 255 is max possible bit value
@@ -39,15 +61,26 @@ int main(int argc, char** argv) {
         b = img[idx + 2];
         // ITU-R BT601 Luminance weights
         size_t brightness = (299 * r + 587 * g + 114 * b) / 1000;
-        unsigned char sym = ramp[(brightness * (n - 2)) / 255];
-        printf("\x1b[38;2;%d;%d;%dm%c",r ,g, b, sym);
+        char sym = ramp[(brightness * (n - 2)) / 255];
+        if (r != prev_r || g != prev_g || b != prev_b) {
+          pos += sprintf(out + pos, "\x1b[38;2;%d;%d;%dm",r ,g, b);
+          prev_r = r;
+          prev_g = g;
+          prev_b = b;
+        }
+        out[pos++] = '@';
       }
-      putchar('\n');
+      pos += sprintf(out + pos, "\x1b[0m\n");
+      prev_r = -1;
     }
-    printf("\x1b[0m");
+    fwrite(out, 1, pos, stdout);
+    fflush(stdout);
     usleep(16667);
   }
-
+  
+  printf("\x1b[?25h\x1b[0m");
+  fflush(stdout);
+  free(out);
   pclose(pipe);
   return 0;
 }
