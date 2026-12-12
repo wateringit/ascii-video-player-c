@@ -31,20 +31,42 @@ int main(int argc, char** argv) {
   char cmd[512];
   snprintf(cmd, sizeof(cmd),
         "ffmpeg -loglevel quiet -i \"%s\" -vf scale=%d:%d -f rawvideo -pix_fmt rgb24 -", argv[1], WIDTH, HEIGHT);
+  char getframerate[512];
+  snprintf(getframerate, sizeof(getframerate), "ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 \"%s\"", argv[1]);
   FILE* pipe = popen(cmd, "r");
+  FILE* fps_pipe = popen(getframerate, "r");
+  if (!fps_pipe) {
+    perror("popen failed");
+    return 1;
+  }
+  char line[64];
+  if (!fgets(line, sizeof(line), fps_pipe)) { 
+    perror("fgets failed"); 
+    return 1; 
+  }
+  pclose(fps_pipe);
+  int num ,den;
+  if (sscanf(line, "%d/%d", &num, &den) != 2 || den == 0 || num <= 0) { 
+    fprintf(stderr, "couldn't read fps, assuming 30\n");
+    num = 30;
+    den = 1;
+  }
+  long long microseconds_per_frame = 1000000LL * den / num;  
   if (!pipe) {
-    perror("popen");
+    perror("popen failed");
     return 1;
   }
   size_t frame_size = WIDTH * HEIGHT * 3;
   unsigned char *img = malloc(frame_size);
   if (!img) {
     perror("malloc failed");
+    return 1;
   }
   size_t out_cap = (size_t)WIDTH * HEIGHT * 20 + HEIGHT * 8 + 32;
   char *out = malloc(out_cap);
   if (!out) {
     perror("malloc failed");
+    return 1;
   }
   const char *ramp = " .:-=+*#%@";
   size_t n = strlen(ramp);
@@ -82,7 +104,7 @@ int main(int argc, char** argv) {
     }
     fwrite(out, 1, pos, stdout);
     fflush(stdout);
-    usleep(33000);
+    usleep(microseconds_per_frame);
   }
   
   printf("\x1b[?25h\x1b[0m");
