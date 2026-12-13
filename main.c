@@ -8,7 +8,16 @@
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 
-pid_t pid = 0;   
+pid_t pid = 0;  
+
+// Checks if file is gif
+int is_gif(const char* filename) {
+  const char* ext = strrchr(filename, '.');
+  if (ext == NULL) {
+    return 0;
+  }
+  return strcasecmp(ext, ".gif") == 0;
+}
 void handle_sigint(int sig) {
   (void)sig;
   if (pid > 0) kill(pid, SIGTERM);
@@ -32,9 +41,12 @@ int main(int argc, char** argv) {
     fprintf(stderr,"usage: %s video.mp4\n", argv[0]);
     return 1;
   }
+
+  const char* filename = argv[1];
+  const char* loop_flag = is_gif(filename) ? "-stream_loop -1" : "";
   char cmd[512];
   snprintf(cmd, sizeof(cmd),
-        "ffmpeg -loglevel quiet -i \"%s\" -vf scale=%d:%d -f rawvideo -pix_fmt rgb24 -", argv[1], WIDTH, HEIGHT);
+        "ffmpeg -loglevel quiet %s -i \"%s\" -vf scale=%d:%d -f rawvideo -pix_fmt rgb24 -", loop_flag, argv[1], WIDTH, HEIGHT);
   char getframerate[512];
   snprintf(getframerate, sizeof(getframerate), "ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 \"%s\"", argv[1]);
   int num = 30, den = 1;
@@ -76,19 +88,22 @@ int main(int argc, char** argv) {
   fflush(stdout);
 
   // audio rendering
-  pid = fork();
-  if (pid < 0) {
-    perror("fork");
-  } else if (pid == 0) {
-     close(fileno(pipe));
-     int devnull = open("/dev/null", O_RDONLY);
-    if (devnull != -1) {
-      dup2(devnull, STDIN_FILENO);
-      close(devnull);
+  // Check if filename is not gif to remove unnecessary child processes
+  if (!is_gif(filename)) { 
+    pid = fork();
+    if (pid < 0) {
+      perror("fork");
+    } else if (pid == 0) {
+       close(fileno(pipe));
+       int devnull = open("/dev/null", O_RDONLY);
+      if (devnull != -1) {
+        dup2(devnull, STDIN_FILENO);
+        close(devnull);
+      }
+      execlp("ffplay", "ffplay", "-nodisp", "-autoexit",
+           "-loglevel", "quiet", argv[1], (char *)NULL);
+      _exit(1);
     }
-    execlp("ffplay", "ffplay", "-nodisp", "-autoexit",
-         "-loglevel", "quiet", argv[1], (char *)NULL);
-    _exit(1);
   }
 
   // Audio Sync

@@ -21,3 +21,5 @@ This program requires command line arguments:
 
 > Note: the video will resize to the size of the terminal using `ioctl`, so you can use `Ctrl + -` to get higher resolutions.
 
+## Update Log
+- 12/13/2026 Now loops infinitely for .gif files
