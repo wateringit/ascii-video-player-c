@@ -12,8 +12,9 @@
 int is_gif(const char* filename);
 void handle_sigint(int sig);
 
+// Global Variables
 pid_t pid = 0;
-
+int is_pixel = 0;
 
 int main(int argc, char** argv) {
   struct winsize ws;
@@ -26,9 +27,19 @@ int main(int argc, char** argv) {
     HEIGHT = ws.ws_row - 1;
     WIDTH = HEIGHT * 2 * 16 / 9;
   }
-  if (argc < 2) {
+
+  if (argc < 2 || argc > 3) {
     fprintf(stderr,"usage: %s video.mp4\n", argv[0]);
     return 1;
+  }
+
+  if (argc == 3) {
+    if (!strcmp(argv[2], "-pixel")) {
+      is_pixel = 1;
+    } else {
+      fprintf(stderr, "Unknown flag: %s\nTry using -pixel (its the only flag lol)\n", argv[2]);
+      return 1;
+    }
   }
 
   const char* filename = argv[1];
@@ -63,6 +74,10 @@ int main(int argc, char** argv) {
     perror("malloc failed");
     return 1;
   }
+  // Worst case cap
+  // ANSI 24-bit color code takes 19 bytes + 1 byte per char, so 20
+  // reserve 8 bytes at the end of the row for nls
+  // +32 for other esc codes like cursor homing /x1b[H or smth
   size_t out_cap = (size_t)WIDTH * HEIGHT * 20 + HEIGHT * 8 + 32;
   char *out = malloc(out_cap);
   if (!out) {
@@ -114,11 +129,16 @@ int main(int argc, char** argv) {
         r = img[idx];
         g = img[idx + 1];
         b = img[idx + 2];
-        // ITU-R BT601 Luminance weights
-        size_t brightness = (299 * r + 587 * g + 114 * b) / 1000;
-        char sym = ramp[(brightness * (n - 2)) / 255];
+        char sym = ' ';
+        if (!is_pixel) {
+          // ITU-R BT601 Luminance weights
+          size_t brightness = (299 * r + 587 * g + 114 * b) / 1000;
+          sym = ramp[(brightness * (n - 2)) / 255];
+        }
         if (r != prev_r || g != prev_g || b != prev_b) {
-          pos += sprintf(out + pos, "\x1b[38;2;%d;%d;%dm",r ,g, b);
+          pos += is_pixel ? 
+            sprintf(out + pos, "\x1b[48;2;%d;%d;%dm",r ,g ,b)
+            : sprintf(out + pos, "\x1b[38;2;%d;%d;%dm",r ,g, b);
           prev_r = r;
           prev_g = g;
           prev_b = b;
