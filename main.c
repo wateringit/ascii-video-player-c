@@ -18,6 +18,7 @@ int is_gif(const char* filename) {
   }
   return strcasecmp(ext, ".gif") == 0;
 }
+
 void handle_sigint(int sig) {
   (void)sig;
   if (pid > 0) kill(pid, SIGTERM);
@@ -25,6 +26,7 @@ void handle_sigint(int sig) {
   (void)res;
   _exit(0);
 }
+
 
 int main(int argc, char** argv) {
   struct winsize ws;
