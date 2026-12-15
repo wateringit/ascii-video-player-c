@@ -8,7 +8,7 @@
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 
-pid_t pid = 0;  
+pid_t pid = 0;
 
 // Checks if file is gif
 int is_gif(const char* filename) {
