@@ -8,24 +8,11 @@
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 
+// Prototypes
+int is_gif(const char* filename);
+void handle_sigint(int sig);
+
 pid_t pid = 0;
-
-// Checks if file is gif
-int is_gif(const char* filename) {
-  const char* ext = strrchr(filename, '.');
-  if (ext == NULL) {
-    return 0;
-  }
-  return strcasecmp(ext, ".gif") == 0;
-}
-
-void handle_sigint(int sig) {
-  (void)sig;
-  if (pid > 0) kill(pid, SIGTERM);
-  ssize_t res =  write(STDOUT_FILENO, "\x1b[?25h\x1b[0m\n", 11);
-  (void)res;
-  _exit(0);
-}
 
 
 int main(int argc, char** argv) {
@@ -161,4 +148,21 @@ int main(int argc, char** argv) {
   }
   pclose(pipe);
   return 0;
+}
+
+// Checks if file is gif
+int is_gif(const char* filename) {
+  const char* ext = strrchr(filename, '.');
+  if (ext == NULL) {
+    return 0;
+  }
+  return strcasecmp(ext, ".gif") == 0;
+}
+
+void handle_sigint(int sig) {
+  (void)sig;
+  if (pid > 0) kill(pid, SIGTERM);
+  ssize_t res =  write(STDOUT_FILENO, "\x1b[?25h\x1b[0m\n", 11);
+  (void)res;
+  _exit(0);
 }
