@@ -20,12 +20,13 @@ This program requires command line arguments:
 ```
 ### Flags
 **Pixel Mode**
+
 Description: Renders colored pixels instead of ASCII symbols
 Command:
 ```sh
 ./main path/to/video.mp4 -pixel
 ```
-> Note: `pixel` flag must come AFTER the file path
+Note: `pixel` flag must come AFTER the file path
 
 
 > Note: the video will resize to the size of the terminal using `ioctl`, so you can use `Ctrl + -` to get higher resolutions.
