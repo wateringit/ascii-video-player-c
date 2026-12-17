@@ -22,11 +22,7 @@ int main(int argc, char** argv) {
      ws.ws_col = 80; ws.ws_row = 24;
   }
   int WIDTH = ws.ws_col;
-  int HEIGHT = WIDTH * 9 / 16 / 2;
-  if (HEIGHT >= ws.ws_row) {
-    HEIGHT = ws.ws_row - 1;
-    WIDTH = HEIGHT * 2 * 16 / 9;
-  }
+  int HEIGHT = ws.ws_row;
 
   if (argc < 2 || argc > 3) {
     fprintf(stderr,"usage: %s video.mp4\n", argv[0]);
